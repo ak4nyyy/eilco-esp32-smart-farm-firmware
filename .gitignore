@@ -1,0 +1,22 @@
+# Secrets locaux (identifiants Wi-Fi, IP serveur, token Telegram)
+smart_farm/secrets.h
+.env
+
+# Builds Arduino / PlatformIO / ESP-IDF
+build/
+.pio/
+*.bin
+*.elf
+*.map
+
+# Tests C++ et artefacts locaux
+tests/build/
+tests/test_farm_logic
+*.o
+*.out
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
