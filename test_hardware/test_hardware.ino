@@ -244,10 +244,8 @@ int readUltrasonicCm() {
     return dist;
 }
 
-void readAllSensors(HardwareSnapshot* out) {
-    if (!out) {
-        return;
-    }
+void readAllSensors() {
+    HardwareSnapshot* out = &latest_snap;
 
     float t = dhtSensor.readTemperature();
     float h = dhtSensor.readHumidity();
@@ -592,7 +590,7 @@ bool testPump() {
 // ============================================================================
 
 void printSensorsDiagnosticTable() {
-    readAllSensors(&latest_snap);
+    readAllSensors();
     const HardwareSnapshot& s = latest_snap;
 
     const char* light_label = "INTERM.";
@@ -660,7 +658,8 @@ void printSensorsDiagnosticTable() {
     Serial.println(F("=============================================================="));
 }
 
-void printCompactStreamLine(const HardwareSnapshot& s) {
+void printCompactStreamLine() {
+    const HardwareSnapshot& s = latest_snap;
     const char* light_tag = (s.light_raw <= LIGHT_NIGHT_ENTER_RAW) ? "NUIT" :
                             (s.light_raw >= LIGHT_NIGHT_EXIT_RAW ? "JOUR" : "INT ");
     Serial.printf(
@@ -959,7 +958,7 @@ void setup() {
     printHelpMenu();
 
     last_pir_state = (digitalRead(PIN_PIR) == HIGH);
-    readAllSensors(&latest_snap);
+    readAllSensors();
     printSensorsDiagnosticTable();
     Serial.println(F("[INFO] Flux continu des 8 capteurs ACTIVE (taper 'stream' pour couper, 'all' pour tout tester)."));
 
@@ -978,9 +977,9 @@ void loop() {
 
     if (static_cast<uint32_t>(now - last_sensor_poll_ms) >= SENSOR_POLL_INTERVAL_MS) {
         last_sensor_poll_ms = now;
-        readAllSensors(&latest_snap);
+        readAllSensors();
         if (stream_enabled) {
-            printCompactStreamLine(latest_snap);
+            printCompactStreamLine();
         }
     }
 
