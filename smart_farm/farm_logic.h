@@ -108,14 +108,12 @@ struct FarmStatusMeta {
 
 enum AlarmSoundMode : uint8_t {
     SOUND_NONE = 0,
-    SOUND_WATER_LOW = 1,
     SOUND_PIR_INTRUSION = 2,
     SOUND_SERVER_ALERT = 3
 };
 
 enum ButtonPressOutcome : uint8_t {
     BTN_SILENCED_ALARM = 0,
-    BTN_MUTED_WATER = 1,
     BTN_ARMED = 2,
     BTN_DISARMED = 3,
     BTN_LONG_RESET = 4
@@ -233,7 +231,6 @@ public:
 
     bool isNightMode() const { return night_mode_; }
     bool isWaterLow() const { return water_low_; }
-    bool isWaterLowMuted() const { return water_low_muted_; }
     bool isAlarmArmed() const { return alarm_armed_; }
     bool isLocalPirAlarm() const { return local_pir_alarm_; }
     bool isRemoteServerAlarm() const { return remote_server_alarm_; }
@@ -267,7 +264,6 @@ private:
     // États environnement / hystérésis
     bool night_mode_ = false;
     bool water_low_ = false;
-    bool water_low_muted_ = false;
     bool raining_ = false;
     bool temp_anomaly_ = false;
     bool dht_error_logged_ = false;

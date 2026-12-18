@@ -42,16 +42,15 @@ uint32_t last_sensor_read_ms = 0;
 uint32_t last_rpc_tick_ms = 0;
 uint32_t last_wifi_attempt_ms = 0;
 uint32_t last_lcd_update_ms = 0;
-uint32_t last_lcd_page_ms = 0;
 uint32_t last_telegram_report_ms = 0;
 uint8_t lcd_page = 0;
+constexpr uint8_t kLcdPageCount = 5;
+bool lcd_force_refresh = false;
 
-// État bouton poussoir (anti-rebond + court/long)
+// État bouton poussoir (anti-rebond, navigation onglets LCD)
 int btn_last_raw = HIGH;
 int btn_stable_state = HIGH;
 uint32_t btn_debounce_ms = 0;
-uint32_t btn_press_start_ms = 0;
-bool btn_long_handled = false;
 
 // État matériel mémorisé (évite écritures redondantes & usure servo/LCD)
 bool hw_initialized = false;
@@ -335,32 +334,11 @@ void updateButton(uint32_t now_ms) {
     if (reading != btn_stable_state) {
         btn_stable_state = reading;
         if (btn_stable_state == LOW) {
-            btn_press_start_ms = now_ms;
-            btn_long_handled = false;
-        } else {
-            if (!btn_long_handled) {
-                ButtonPressOutcome outcome = controller.onButtonShortPress(now_ms, currentEpochSeconds());
-                if (outcome == BTN_ARMED) {
-                    buzzer.playFeedbackBeep(true, now_ms);
-                    Serial.println(F("[BTN] Alarme ARMEE"));
-                } else if (outcome == BTN_DISARMED) {
-                    buzzer.playFeedbackBeep(false, now_ms);
-                    Serial.println(F("[BTN] Alarme DESARMEE"));
-                } else if (outcome == BTN_SILENCED_ALARM) {
-                    buzzer.playFeedbackBeep(false, now_ms);
-                    Serial.println(F("[BTN] Alarme acquittee / coupee"));
-                } else if (outcome == BTN_MUTED_WATER) {
-                    buzzer.playFeedbackBeep(false, now_ms);
-                    Serial.println(F("[BTN] Bip niveau d'eau mis en sourdine"));
-                }
-            }
-        }
-    } else if (btn_stable_state == LOW && !btn_long_handled) {
-        if (static_cast<uint32_t>(now_ms - btn_press_start_ms) >= BUTTON_LONG_PRESS_MS) {
-            btn_long_handled = true;
-            controller.onButtonLongPress(now_ms, currentEpochSeconds());
-            buzzer.playFeedbackBeep(true, now_ms);
-            Serial.println(F("[BTN] Appui long : reinitialisation securites / alarmes"));
+            lcd_page = (lcd_page + 1) % kLcdPageCount;
+            lcd_force_refresh = true;
+            Serial.printf("[LCD] Page %u/%u\n",
+                          static_cast<unsigned>(lcd_page + 1),
+                          static_cast<unsigned>(kLcdPageCount));
         }
     }
 }
@@ -596,13 +574,10 @@ void processTelegramNotifications(uint32_t now_ms) {
 }
 
 void updateLcd(uint32_t now_ms) {
-    if (static_cast<uint32_t>(now_ms - last_lcd_page_ms) >= LCD_ROTATE_INTERVAL_MS) {
-        last_lcd_page_ms = now_ms;
-        lcd_page = (lcd_page + 1) % 4;
-    }
-    if (static_cast<uint32_t>(now_ms - last_lcd_update_ms) < 400) {
+    if (!lcd_force_refresh && static_cast<uint32_t>(now_ms - last_lcd_update_ms) < 400) {
         return;
     }
+    lcd_force_refresh = false;
     last_lcd_update_ms = now_ms;
 
     const SensorSnapshot& s = controller.sensors();
@@ -613,14 +588,7 @@ void updateLcd(uint32_t now_ms) {
     if (out.alarme) {
         std::snprintf(l0, sizeof(l0), "! ALARME ACTIVE!");
         const char* reason = controller.alarmReason();
-        std::snprintf(l1, sizeof(l1), "%-16.16s", reason[0] ? reason : "Btn=Arret");
-        writeLcdLines(l0, l1);
-        return;
-    }
-
-    if (controller.isWaterLow()) {
-        std::snprintf(l0, sizeof(l0), "! RESERVOIR BAS!");
-        std::snprintf(l1, sizeof(l1), "Eau:%2.0f%% Pompe:0", s.water_pct);
+        std::snprintf(l1, sizeof(l1), "%-16.16s", reason[0] ? reason : "Intrusion");
         writeLcdLines(l0, l1);
         return;
     }
@@ -638,26 +606,44 @@ void updateLcd(uint32_t now_ms) {
             std::snprintf(
                 l0,
                 sizeof(l0),
-                "Mode:%s Pl:%c",
-                controller.isNightMode() ? "Nuit" : "Jour",
-                s.raining ? 'O' : 'N'
+                "Lum:%3.0f%% (%s)",
+                s.light_pct,
+                controller.isNightMode() ? "Nuit" : "Jour"
             );
             std::snprintf(
                 l1,
                 sizeof(l1),
+                "Pluie:%s %4d",
+                s.raining ? "OUI" : "NON",
+                s.rain_raw
+            );
+            break;
+        case 2: {
+            if (s.distance_cm >= 0) {
+                std::snprintf(l0, sizeof(l0), "Dist:%3dcm Pte:%c", s.distance_cm, out.porte ? 'O' : 'F');
+            } else {
+                std::snprintf(l0, sizeof(l0), "Dist: ---  Pte:%c", out.porte ? 'O' : 'F');
+            }
+            const char* pir_str = s.pir_confirmed ? "OUI" : (s.pir_raw ? "DET" : "NON");
+            std::snprintf(
+                l1,
+                sizeof(l1),
+                "PIR:%s  Arm:%s",
+                pir_str,
+                controller.isAlarmArmed() ? "OUI" : "NON"
+            );
+            break;
+        }
+        case 3:
+            std::snprintf(
+                l0,
+                sizeof(l0),
                 "P:%c V:%c L:%c D:%c",
                 out.pompe ? '1' : '0',
                 out.ventilateur ? '1' : '0',
                 out.led ? '1' : '0',
                 out.porte ? 'O' : 'F'
             );
-            break;
-        case 2:
-            if (s.distance_cm >= 0) {
-                std::snprintf(l0, sizeof(l0), "Dist:%3dcm Arm:%c", s.distance_cm, controller.isAlarmArmed() ? '1' : '0');
-            } else {
-                std::snprintf(l0, sizeof(l0), "Dist: ---  Arm:%c", controller.isAlarmArmed() ? '1' : '0');
-            }
             std::snprintf(
                 l1,
                 sizeof(l1),

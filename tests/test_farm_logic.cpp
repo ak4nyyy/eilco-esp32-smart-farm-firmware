@@ -131,7 +131,7 @@ void test_T02_water_level_hysteresis_and_dry_run_block() {
     fc.step(3000, 1700000003, true);
     assert(fc.isWaterLow());
     assert(!fc.outputs().pompe);
-    assert(fc.soundMode() == SOUND_WATER_LOW);
+    assert(fc.soundMode() == SOUND_NONE);
     assert(fc.consumePendingWaterLowAlert());
     assert(!fc.consumePendingWaterLowAlert());
 
@@ -409,13 +409,12 @@ void test_T08_button_short_and_long_press() {
     assert(fc.onButtonShortPress(2000, 1700000002) == BTN_ARMED);
     assert(fc.isAlarmArmed());
 
-    // Eau basse : appui court met en sourdine
+    // Eau basse : pas d'alarme sonore sur le buzzer
     SensorSnapshot s = makeBaseSensors();
     s.water_raw = 300;  // < 20 %
     fc.updateSensors(s, 3000, 1700000003);
     fc.step(3000, 1700000003, true);
-    assert(fc.soundMode() == SOUND_WATER_LOW);
-    assert(fc.onButtonShortPress(3500, 1700000003) == BTN_MUTED_WATER);
+    assert(fc.isWaterLow());
     assert(fc.soundMode() == SOUND_NONE);
 
     // Alarme serveur active : appui court coupe immédiatement l'alarme

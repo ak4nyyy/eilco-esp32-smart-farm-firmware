@@ -312,7 +312,6 @@ void FarmController::init(const FarmConfig& cfg, uint32_t now_ms, int64_t epoch_
 
     night_mode_ = false;
     water_low_ = false;
-    water_low_muted_ = false;
     raining_ = false;
     temp_anomaly_ = false;
     dht_error_logged_ = false;
@@ -400,12 +399,10 @@ void FarmController::updateSensors(const SensorSnapshot& raw, uint32_t now_ms, i
     // Hystérésis niveau d'eau (SEUIL_BAS < 20 % / SEUIL_HAUT >= 35 %)
     if (!water_low_ && sensors_.water_pct < cfg_.water_level_low_pct) {
         water_low_ = true;
-        water_low_muted_ = false;
         pending_water_low_alert_ = true;
         events_.push(epoch_s, now_ms, EVT_WATER_LOW, sensors_.water_pct, "reservoir_bas");
     } else if (water_low_ && sensors_.water_pct >= cfg_.water_level_high_pct) {
         water_low_ = false;
-        water_low_muted_ = false;
         events_.push(epoch_s, now_ms, EVT_WATER_RESTORED, sensors_.water_pct, "reservoir_ok");
     }
 
@@ -677,12 +674,6 @@ ButtonPressOutcome FarmController::onButtonShortPress(uint32_t now_ms, int64_t e
         events_.push(epoch_s, now_ms, EVT_ALARM_ACK, 0.0f, "bouton_stop");
         return BTN_SILENCED_ALARM;
     }
-    if (water_low_ && !water_low_muted_) {
-        water_low_muted_ = true;
-        updateSoundMode();
-        events_.push(epoch_s, now_ms, EVT_ALARM_ACK, 0.0f, "eau_muet");
-        return BTN_MUTED_WATER;
-    }
     alarm_armed_ = !alarm_armed_;
     events_.push(
         epoch_s,
@@ -699,7 +690,6 @@ ButtonPressOutcome FarmController::onButtonLongPress(uint32_t now_ms, int64_t ep
     remote_server_alarm_ = false;
     outputs_.alarme = false;
     alarm_reason_[0] = '\0';
-    water_low_muted_ = true;
     pump_cooldown_active_ = false;
     fan_cooldown_active_ = false;
     silence_cooldown_active_ = true;
@@ -875,8 +865,6 @@ void FarmController::updateSoundMode() {
         sound_mode_ = SOUND_SERVER_ALERT;
     } else if (local_pir_alarm_) {
         sound_mode_ = SOUND_PIR_INTRUSION;
-    } else if (water_low_ && !water_low_muted_) {
-        sound_mode_ = SOUND_WATER_LOW;
     } else {
         sound_mode_ = SOUND_NONE;
     }

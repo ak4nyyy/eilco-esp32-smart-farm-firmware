@@ -14,11 +14,6 @@ constexpr uint16_t kServerSirenFreqs[] = {880, 1320, 880, 1320, 0};
 constexpr uint16_t kServerSirenDurationsMs[] = {150, 150, 150, 150, 200};
 constexpr uint32_t kServerSirenLen = sizeof(kServerSirenFreqs) / sizeof(kServerSirenFreqs[0]);
 
-// Avertissement discret niveau d'eau < 20 % (2 bips puis silence 9,5 s)
-constexpr uint16_t kWaterFreqs[] = {523, 0, 659, 0};
-constexpr uint16_t kWaterDurationsMs[] = {90, 70, 110, 9500};
-constexpr uint32_t kWaterLen = sizeof(kWaterFreqs) / sizeof(kWaterFreqs[0]);
-
 }  // namespace
 
 void BuzzerPlayer::begin(uint8_t pin, uint8_t ledc_channel) {
@@ -144,10 +139,6 @@ void BuzzerPlayer::update(uint32_t now_ms) {
         freqs = kPirMelody;
         durs = kPirDurationsMs;
         len = kPirLen;
-    } else if (mode_ == SOUND_WATER_LOW) {
-        freqs = kWaterFreqs;
-        durs = kWaterDurationsMs;
-        len = kWaterLen;
     }
 
     if (!freqs || !durs || len == 0) {
